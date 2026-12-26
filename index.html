@@ -264,6 +264,7 @@ function evento(e){
 if(e.tipo==='status'){$('st').textContent=e.texto;return}
 if(e.tipo==='lista')return lembrar(e.nomes);
 if(e.tipo==='chat'){votar(e);htmlChat(e.nome,e.texto)}
+if(e.tipo==='presente'||e.tipo==='seguiu'||e.tipo==='like')htmlJogo(e);
 if(e.tipo==='like'){placar.likes+=e.qtd;soma(placar.tl,e.nome,e.qtd);const k=e.id||e.nome,m=Math.max(1,+$('meta').value||50),antes=likes[k]||0,agora=likes[k]=antes+e.qtd,n=Math.floor(agora/m);if(n>Math.floor(antes/m))tela({...e,texto:'já mandou '+n*m+' likes'});return}
 if(e.tipo==='presente'){placar.pres+=e.qtd;soma(placar.tp,e.nome,e.moedas||e.qtd);lembrar([e.gift]);tela({...e,texto:'enviou '+e.qtd+'x '+e.gift})}
 if(e.tipo==='seguiu'&&!placar.quem.includes(e.nome))placar.quem.push(e.nome);
@@ -284,7 +285,7 @@ const p=document.createElement('p');p.textContent=e.tipo==='chat'?e.nome+': '+t:
 if($('ativa').checked)falar(frase)}
 const EXEMPLO="<!doctype html>\n<meta charset=\"utf-8\">\n<style>\nbody{margin:0;font:600 20px system-ui;color:#fff;overflow:hidden;height:100vh;display:flex;flex-direction:column;justify-content:flex-end}\np{margin:4px 8px;padding:8px 12px;background:#241c3bdd;border-radius:12px}\n.festa{font-size:60px;text-align:center;background:none}\n<\/style>\n<div id=\"lista\"><\/div>\n<script>\n// Chamada a cada comentário. linha = \"(João) [eu gosto de cavalos peludos]\"\nfunction receber(nome, texto, linha) {\n  adicionar(linha);\n  // Crie suas interações aqui:\n  if (texto.toLowerCase().includes(\"cavalo\")) adicionar(\"🐴🐴🐴\", \"festa\");\n}\nfunction adicionar(texto, classe) {\n  const p = document.createElement(\"p\");\n  p.textContent = texto;\n  p.className = classe || \"\";\n  lista.append(p);\n  while (lista.children.length > 12) lista.firstChild.remove();\n}\n<\/script>\n";
 // O HTML do usuário roda isolado (sandbox): não enxerga suas chaves nem o painel
-const PONTE='<script>addEventListener("message",e=>{if(e.source!==parent)return;const d=e.data;window.receber&&receber(d.nome,d.texto,d.linha);dispatchEvent(new CustomEvent("chat",{detail:d}))})<\/script>';
+const PONTE='<script>addEventListener("message",e=>{if(e.source!==parent)return;const d=e.data;if(d.tipo==="jogo"){window.evento&&evento(d);return}window.receber&&receber(d.nome,d.texto,d.linha);dispatchEvent(new CustomEvent("chat",{detail:d}))})<\/script>';
 function quadro(pai){let f,pronto=false,espera=[];return{
 montar(cod){f&&f.remove();pronto=false;espera=[];if(!cod)return;f=document.createElement('iframe');f.sandbox='allow-scripts';
 const n=f;f.onload=()=>{if(n!==f)return;pronto=true;espera.forEach(m=>f.contentWindow.postMessage(m,'*'));espera=[]};
@@ -297,6 +298,7 @@ const mandarHtml=()=>paraOverlay({tipo:'html',cod:$('h_ov').checked&&$('ov').che
 function aplicar(){gravar('vl_h_cod',$('h_cod').value);palco.montar($('h_cod').value);mandarHtml()}
 function htmlChat(nome,texto){if($('links').checked&&/https?:|www\./i.test(texto))return;if(bloqueado(nome+' '+texto))return;
 const m=msgLinha(nome,texto);palco.enviar(m);if($('h_ov').checked&&$('ov').checked)paraOverlay(m)}
+function htmlJogo(e){if(bloqueado(e.nome))return;const m={tipo:'jogo',ev:e.tipo,nome:e.nome,foto:e.foto,gift:e.gift,qtd:e.qtd};palco.enviar(m);if($('h_ov').checked&&$('ov').checked)paraOverlay(m)}
 let ws;
 function abrir(f){if(!servidor)return;if(ws&&ws.readyState<2){if(f)ws.addEventListener('open',f);return}
 ws=new WebSocket('ws://'+location.host);ws.addEventListener('open',mandarHtml);if(f)ws.addEventListener('open',f);ws.onmessage=x=>evento(JSON.parse(x.data));ws.onclose=()=>$('st').textContent='Servidor desconectado'}
@@ -308,7 +310,7 @@ $('demo').onclick=()=>evento({tipo:'chat',nome:'Visitante'+Math.floor(Math.rando
 $('teste').onclick=()=>falar('Oi, pessoal! Essa é a minha voz na live.');
 function parar(){audio.pause();window.speechSynthesis&&speechSynthesis.cancel();fim&&fim()}
 $('ativa').addEventListener('change',()=>{if(!$('ativa').checked){fila=[];parar()}});$('pular').onclick=parar;$('limpar').onclick=()=>{fila=[];parar()};
-if(location.pathname==='/overlay'){document.body.className='so';const fd=document.createElement('div');fd.id='h_fundo';document.body.prepend(fd);const fundo=quadro(fd);(function ligar(){const s=new WebSocket('ws://'+location.host+'/overlay');s.onmessage=x=>{const m=JSON.parse(x.data);m.tipo==='html'?fundo.montar(m.cod):m.tipo==='linha'?fundo.enviar(m):m.tipo==='placar'?(vestir(m.t),pintarQuadros(m.w,m.pos)):m.tipo==='boca'?falaBoca(m):desenhar(m)};s.onclose=()=>setTimeout(ligar,2000)})()}else{abrir();setInterval(atualizar,1000)}
+if(location.pathname==='/overlay'){document.body.className='so';const fd=document.createElement('div');fd.id='h_fundo';document.body.prepend(fd);const fundo=quadro(fd);(function ligar(){const s=new WebSocket('ws://'+location.host+'/overlay');s.onmessage=x=>{const m=JSON.parse(x.data);m.tipo==='html'?fundo.montar(m.cod):m.tipo==='linha'||m.tipo==='jogo'?fundo.enviar(m):m.tipo==='placar'?(vestir(m.t),pintarQuadros(m.w,m.pos)):m.tipo==='boca'?falaBoca(m):desenhar(m)};s.onclose=()=>setTimeout(ligar,2000)})()}else{abrir();setInterval(atualizar,1000)}
 $('link').textContent=location.origin+'/overlay';
 $('h_cod').value=ler('vl_h_cod',EXEMPLO);$('h_ov').checked=ler('vl_h_ov',false);
 if(location.pathname!=='/overlay')palco.montar($('h_cod').value);
