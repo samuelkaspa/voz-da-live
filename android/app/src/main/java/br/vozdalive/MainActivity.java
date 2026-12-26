@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
                 if (arquivo != null) arquivo.onReceiveValue(null);
                 arquivo = cb;
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/mpeg", "video/mp4"});
+                i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"audio/mpeg", "video/mp4", "text/html"});
                 startActivityForResult(i, 1);
                 return true;
             }
