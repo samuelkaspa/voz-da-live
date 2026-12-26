@@ -58,16 +58,17 @@ const server=http.createServer(async(req,res)=>{
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});
   res.end(fs.readFileSync(path.join(__dirname,'index.html')));
 });
+let meuHtml;
 new WebSocketServer({server}).on('connection',(ws,req)=>{
   if(!mesmaOrigem(req))return ws.close();
-  if(req.url==='/overlay'){telas.add(ws);ws.on('close',()=>telas.delete(ws));return}
+  if(req.url==='/overlay'){telas.add(ws);if(meuHtml)ws.send(meuHtml);ws.on('close',()=>telas.delete(ws));return}
   let live;
   const send=o=>ws.readyState===1&&ws.send(JSON.stringify(o));
   const stop=()=>{if(live){live.disconnect();live=null}};
   const ev=(tipo,d,texto='',extra={})=>send({...extra,tipo,nome:d.user?.nickname||d.user?.uniqueId||d.user?.displayId||'alguém',texto});
   ws.on('message',async m=>{
     let msg;try{msg=JSON.parse(m)}catch{return}
-    if(msg.overlay){for(const t of telas)if(t.readyState===1)t.send(JSON.stringify(msg.overlay));return}
+    if(msg.overlay){if(msg.overlay.tipo==='html')meuHtml=JSON.stringify(msg.overlay);for(const t of telas)if(t.readyState===1)t.send(JSON.stringify(msg.overlay));return}
     stop(); if(!msg.user)return send({tipo:'status',texto:'Desconectado'});
     const c=live=new TikTokLiveConnection(msg.user);
     c.on(WebcastEvent.CHAT,d=>ev('chat',d,d.comment||d.content||''));

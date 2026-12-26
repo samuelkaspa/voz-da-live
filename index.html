@@ -43,12 +43,19 @@ body .w#w_mas .balao{background:var(--obg,#241c3b);padding:8px 12px;display:none
 .boca{transform-origin:60px 78px;transform:scaleY(.2)}#w_mas.fala .boca{animation:boca .28s infinite alternate}
 #w_mas.fala svg{animation:pula .56s infinite alternate}
 @keyframes boca{to{transform:scaleY(1.3)}}@keyframes pula{to{transform:translateY(-6px)}}
+#h_palco{position:relative;height:55dvh;margin-top:12px;border:2px dashed #a89ec4;border-radius:10px;overflow:hidden}
+#h_palco iframe,#h_fundo iframe{width:100%;height:100%;border:0}
+#h_sai{display:none;position:absolute;top:8px;right:8px;margin:0;opacity:.6}
+#h_palco.cheia{position:fixed;inset:0;height:auto;margin:0;border:0;border-radius:0;z-index:20;background:var(--bg)}
+.cheia #h_sai{display:block}
+#h_fundo{position:fixed;inset:0;pointer-events:none}
 </style></head><body>
 <div id="topo"><div id="ov_alerta"></div><div id="ov_chat"></div></div>
 <div class="w" id="w_metas"></div><div class="w" id="w_rank"></div>
 <div class="w" id="w_mas"></div><div class="w" id="w_enq"></div><div class="w" id="w_rol"></div>
 <nav>
 <button class="on" data-t="live"><b>📡</b>Live</button>
+<button data-t="html"><b>🧩</b>HTML</button>
 <button data-t="voz"><b>🎙️</b>Voz</button>
 <button data-t="tela"><b>📺</b>Overlay</button>
 <button data-t="tema"><b>🎨</b>Tema</button>
@@ -61,6 +68,14 @@ body .w#w_mas .balao{background:var(--obg,#241c3b);padding:8px 12px;display:none
 <input id="user" placeholder="seu nome no TikTok (sem @)" autocapitalize="off">
 <button id="con">Conectar</button><button id="des">Desconectar</button><button id="demo">Simular comentário</button>
 <label><input type="checkbox" id="ativa" checked>Voz de IA ativada</label><p id="st">Desconectado</p><button id="pular">Pular fala</button><button id="limpar">Limpar fila</button><div id="log"></div></section>
+<section id="html"><h1>Meu HTML</h1>
+<p>Cada comentário chega como <b>(nome) [texto]</b>.</p>
+<label>Enviar arquivo .html</label><input type="file" id="h_arq" accept=".html,.htm,text/html">
+<button id="h_sim">Simular</button><button id="h_limpa">Limpar</button><button id="h_cheia">Tela cheia</button>
+<label><input type="checkbox" id="h_ov">Mostrar no overlay (ative também na aba Overlay)</label>
+<div id="h_palco"><button id="h_sai">Sair da tela cheia</button></div>
+<label>Código (edite ou cole aqui)</label><textarea id="h_cod" rows="12" spellcheck="false"></textarea>
+<button id="h_aplica">Aplicar código</button><button id="h_ex">Voltar ao exemplo</button></section>
 <section id="voz"><h1>Voz</h1>
 <label>Voz neural</label><select id="v">
 <option value="pt-BR-FranciscaNeural">Francisca (feminina)</option>
@@ -248,7 +263,7 @@ const bloqueado=s=>$('bloq').value.toLowerCase().split(',').map(x=>x.trim()).fil
 function evento(e){
 if(e.tipo==='status'){$('st').textContent=e.texto;return}
 if(e.tipo==='lista')return lembrar(e.nomes);
-if(e.tipo==='chat')votar(e);
+if(e.tipo==='chat'){votar(e);htmlChat(e.nome,e.texto)}
 if(e.tipo==='like'){placar.likes+=e.qtd;soma(placar.tl,e.nome,e.qtd);const k=e.id||e.nome,m=Math.max(1,+$('meta').value||50),antes=likes[k]||0,agora=likes[k]=antes+e.qtd,n=Math.floor(agora/m);if(n>Math.floor(antes/m))tela({...e,texto:'já mandou '+n*m+' likes'});return}
 if(e.tipo==='presente'){placar.pres+=e.qtd;soma(placar.tp,e.nome,e.moedas||e.qtd);lembrar([e.gift]);tela({...e,texto:'enviou '+e.qtd+'x '+e.gift})}
 if(e.tipo==='seguiu'&&!placar.quem.includes(e.nome))placar.quem.push(e.nome);
@@ -267,9 +282,24 @@ frase=$('nome').checked?$('fmt').value.replace('{nome}',()=>e.nome).replace('{te
 }else frase={presente:e.nome+' enviou '+t,seguiu:e.nome+' começou a seguir',entrou:e.nome+' entrou na live'}[e.tipo];
 const p=document.createElement('p');p.textContent=e.tipo==='chat'?e.nome+': '+t:frase;$('log').prepend(p);if($('log').children.length>50)$('log').lastChild.remove();
 if($('ativa').checked)falar(frase)}
+const EXEMPLO="<!doctype html>\n<meta charset=\"utf-8\">\n<style>\nbody{margin:0;font:600 20px system-ui;color:#fff;overflow:hidden;height:100vh;display:flex;flex-direction:column;justify-content:flex-end}\np{margin:4px 8px;padding:8px 12px;background:#241c3bdd;border-radius:12px}\n.festa{font-size:60px;text-align:center;background:none}\n<\/style>\n<div id=\"lista\"><\/div>\n<script>\n// Chamada a cada comentário. linha = \"(João) [eu gosto de cavalos peludos]\"\nfunction receber(nome, texto, linha) {\n  adicionar(linha);\n  // Crie suas interações aqui:\n  if (texto.toLowerCase().includes(\"cavalo\")) adicionar(\"🐴🐴🐴\", \"festa\");\n}\nfunction adicionar(texto, classe) {\n  const p = document.createElement(\"p\");\n  p.textContent = texto;\n  p.className = classe || \"\";\n  lista.append(p);\n  while (lista.children.length > 12) lista.firstChild.remove();\n}\n<\/script>\n";
+// O HTML do usuário roda isolado (sandbox): não enxerga suas chaves nem o painel
+const PONTE='<script>addEventListener("message",e=>{if(e.source!==parent)return;const d=e.data;window.receber&&receber(d.nome,d.texto,d.linha);dispatchEvent(new CustomEvent("chat",{detail:d}))})<\/script>';
+function quadro(pai){let f,pronto=false,espera=[];return{
+montar(cod){f&&f.remove();pronto=false;espera=[];if(!cod)return;f=document.createElement('iframe');f.sandbox='allow-scripts';
+const n=f;f.onload=()=>{if(n!==f)return;pronto=true;espera.forEach(m=>f.contentWindow.postMessage(m,'*'));espera=[]};
+const dt=(cod.match(/^\s*<!doctype[^>]*>/i)||[''])[0];f.srcdoc=(dt||'<!doctype html>')+'<meta charset="utf-8">'+PONTE+cod.slice(dt.length);pai.append(f)},
+enviar(m){if(!f)return;pronto?f.contentWindow.postMessage(m,'*'):espera.push(m)}}}
+const msgLinha=(nome,texto)=>({tipo:'linha',nome,texto,linha:'('+nome+') ['+texto+']'});
+const palco=quadro($('h_palco'));
+const paraOverlay=o=>ws&&ws.readyState===1&&ws.send(JSON.stringify({overlay:o}));
+const mandarHtml=()=>paraOverlay({tipo:'html',cod:$('h_ov').checked&&$('ov').checked?$('h_cod').value:''});
+function aplicar(){gravar('vl_h_cod',$('h_cod').value);palco.montar($('h_cod').value);mandarHtml()}
+function htmlChat(nome,texto){if($('links').checked&&/https?:|www\./i.test(texto))return;if(bloqueado(nome+' '+texto))return;
+const m=msgLinha(nome,texto);palco.enviar(m);if($('h_ov').checked&&$('ov').checked)paraOverlay(m)}
 let ws;
 function abrir(f){if(!servidor)return;if(ws&&ws.readyState<2){if(f)ws.addEventListener('open',f);return}
-ws=new WebSocket('ws://'+location.host);if(f)ws.onopen=f;ws.onmessage=x=>evento(JSON.parse(x.data));ws.onclose=()=>$('st').textContent='Servidor desconectado'}
+ws=new WebSocket('ws://'+location.host);ws.addEventListener('open',mandarHtml);if(f)ws.addEventListener('open',f);ws.onmessage=x=>evento(JSON.parse(x.data));ws.onclose=()=>$('st').textContent='Servidor desconectado'}
 function enviar(user){if(!servidor){$('st').textContent='Modo teste: para conectar de verdade, rode o servidor no Termux.';return}
 likes={};const m=JSON.stringify({user});if(ws&&ws.readyState===1)return ws.send(m);abrir(()=>ws.send(m))}
 $('con').onclick=()=>{const u=$('user').value.trim().replace(/^@/,'');if(!u)return $('st').textContent='Digite seu nome do TikTok';$('st').textContent='Conectando…';enviar(u)};
@@ -278,8 +308,17 @@ $('demo').onclick=()=>evento({tipo:'chat',nome:'Visitante'+Math.floor(Math.rando
 $('teste').onclick=()=>falar('Oi, pessoal! Essa é a minha voz na live.');
 function parar(){audio.pause();window.speechSynthesis&&speechSynthesis.cancel();fim&&fim()}
 $('ativa').addEventListener('change',()=>{if(!$('ativa').checked){fila=[];parar()}});$('pular').onclick=parar;$('limpar').onclick=()=>{fila=[];parar()};
-if(location.pathname==='/overlay'){document.body.className='so';(function ligar(){const s=new WebSocket('ws://'+location.host+'/overlay');s.onmessage=x=>{const m=JSON.parse(x.data);m.tipo==='placar'?(vestir(m.t),pintarQuadros(m.w,m.pos)):m.tipo==='boca'?falaBoca(m):desenhar(m)};s.onclose=()=>setTimeout(ligar,2000)})()}else{abrir();setInterval(atualizar,1000)}
+if(location.pathname==='/overlay'){document.body.className='so';const fd=document.createElement('div');fd.id='h_fundo';document.body.prepend(fd);const fundo=quadro(fd);(function ligar(){const s=new WebSocket('ws://'+location.host+'/overlay');s.onmessage=x=>{const m=JSON.parse(x.data);m.tipo==='html'?fundo.montar(m.cod):m.tipo==='linha'?fundo.enviar(m):m.tipo==='placar'?(vestir(m.t),pintarQuadros(m.w,m.pos)):m.tipo==='boca'?falaBoca(m):desenhar(m)};s.onclose=()=>setTimeout(ligar,2000)})()}else{abrir();setInterval(atualizar,1000)}
 $('link').textContent=location.origin+'/overlay';
+$('h_cod').value=ler('vl_h_cod',EXEMPLO);$('h_ov').checked=ler('vl_h_ov',false);
+if(location.pathname!=='/overlay')palco.montar($('h_cod').value);
+$('h_ov').onchange=()=>{gravar('vl_h_ov',$('h_ov').checked);mandarHtml()};$('ov').addEventListener('change',mandarHtml);
+$('h_arq').onchange=async()=>{const a=$('h_arq').files[0];if(!a)return;if(a.size>1e6)return alert('Arquivo muito grande (máximo 1 MB).');$('h_cod').value=await a.text();$('h_arq').value='';aplicar()};
+$('h_aplica').onclick=aplicar;$('h_limpa').onclick=aplicar;
+$('h_ex').onclick=()=>{$('h_cod').value=EXEMPLO;aplicar()};
+$('h_sim').onclick=()=>htmlChat('João','eu gosto de cavalos peludos');
+$('h_cheia').onclick=()=>$('h_palco').classList.add('cheia');
+$('h_sai').onclick=()=>$('h_palco').classList.remove('cheia');
 function lista(){$('regras').textContent='';for(const [k,r] of Object.entries(regras)){const p=document.createElement('p'),b=document.createElement('button');p.textContent=r.nome+(r.som?' · som':'')+(r.video?' · vídeo':'')+' ';b.textContent='Remover';b.onclick=()=>{delete regras[k];gravar('vl_regras',regras);lista()};p.append(b);$('regras').append(p)}}
 lista();
 async function subir(i){const f=i.files[0];if(!f)return null;if(!servidor){const k='idb:'+Date.now()+f.name;await guardar(k,f);return k}const r=await fetch('/upload?n='+encodeURIComponent(f.name),{method:'POST',body:f});if(!r.ok)throw 0;return r.text()}
